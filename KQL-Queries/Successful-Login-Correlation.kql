@@ -1,4 +1,10 @@
+// Project: Microsoft Sentinel SOC Detection
+// Author: Fhariyazunnisa Abdul
+// Detection: Potential Brute-Force Followed by Successful Login
+// MITRE ATT&CK: T1110.001 - Password Guessing
+// Environment: Simulated Windows Authentication Events
 
+// Create synthetic authentication events
 let LoginEvents = datatable(
     TimeGenerated:datetime,
     Account:string,
@@ -15,23 +21,54 @@ let LoginEvents = datatable(
     datetime(2026-11-17 10:06:00), "admin", "192.0.2.10", 4624,
     datetime(2026-11-17 10:07:00), "user1", "192.0.2.20", 4624
 ];
+
+// Configure detection parameters
+let FailureThreshold = 5;
+let CorrelationWindow = 10m;
+
+// Identify repeated failed authentication attempts
 let FailedLogins =
     LoginEvents
     | where EventID == 4625
     | summarize
         FailedAttempts = count(),
+        FirstFailure = min(TimeGenerated),
         LastFailure = max(TimeGenerated)
-        by Account, IPAddress
-    | where FailedAttempts >= 5;
+        by Account, IPAddress,
+           FailureWindow = bin(TimeGenerated, 10m)
+    | where FailedAttempts >= FailureThreshold;
+
+// Identify successful authentication events
 let SuccessfulLogins =
     LoginEvents
     | where EventID == 4624
-    | project Account, IPAddress,
+    | project
+        Account,
+        IPAddress,
         SuccessTime = TimeGenerated;
+
+// Correlate failures with subsequent successful authentication
 FailedLogins
 | join kind=inner SuccessfulLogins
     on Account, IPAddress
 | where SuccessTime > LastFailure
-    and SuccessTime <= LastFailure + 10m
-| project Account, IPAddress,
-    FailedAttempts, LastFailure, SuccessTime
+    and SuccessTime <= LastFailure + CorrelationWindow
+| extend TimeToSuccessMinutes =
+    datetime_diff('minute', SuccessTime, LastFailure)
+| extend DetectionName =
+    "Potential Brute-Force Followed by Successful Login"
+| extend SuggestedSeverity = "Medium"
+| extend Classification = "Suspicious Authentication Activity"
+| project
+    Account,
+    IPAddress,
+    FailedAttempts,
+    FirstFailure,
+    LastFailure,
+    SuccessTime,
+    TimeToSuccessMinutes,
+    FailureWindow,
+    DetectionName,
+    SuggestedSeverity,
+    Classification
+| order by SuccessTime desc
