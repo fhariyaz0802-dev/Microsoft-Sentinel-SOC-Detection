@@ -2,20 +2,20 @@
 
 ## Project Overview
 
-This hands-on cybersecurity portfolio project demonstrates a Security Operations Center (SOC) monitoring and investigation workflow using Microsoft Sentinel, Azure Log Analytics, and Kusto Query Language (KQL).
+This hands-on cybersecurity home lab demonstrates a Security Operations Center (SOC) investigation workflow using Microsoft Sentinel, Azure Log Analytics, and Kusto Query Language (KQL).
 
-The objective was to identify repeated authentication failures, detect potential brute-force activity, investigate suspicious login patterns, and correlate failed authentication attempts with subsequent successful authentication.
+The objective was to identify repeated authentication failures, detect potential brute-force activity, and investigate successful authentication following repeated failed login attempts.
 
-The investigation was conducted using simulated Windows authentication events created through KQL datatable.
+The investigation uses synthetic Windows authentication events created through KQL datatable.
 
 | Project Details | Description |
 |---|---|
 | Project Type | Cybersecurity Home Lab |
-| Platform | Microsoft Sentinel |
+| SIEM Platform | Microsoft Sentinel |
 | Query Language | Kusto Query Language (KQL) |
 | Data Source | Synthetic Windows Authentication Events |
-| Security Focus | Security Monitoring, Threat Detection, Incident Triage |
-| Investigation Type | Potential Brute-Force Activity |
+| Security Focus | Threat Detection, Alert Triage, Incident Investigation |
+| Investigation Type | Potential Brute-Force Authentication Activity |
 | Environment | Simulated Lab Environment |
 | MITRE ATT&CK | T1110 - Brute Force |
 
@@ -24,51 +24,40 @@ The investigation was conducted using simulated Windows authentication events cr
 - Microsoft Sentinel
 - Azure Log Analytics
 - Kusto Query Language (KQL)
-- Windows Security Event ID 4625
-- Windows Security Event ID 4624
+- Windows Security Event IDs 4625 and 4624
 - KQL Datatable
 - KQL Join Operations
 - MITRE ATT&CK Framework
 
 ## Project Objectives
 
-- Create synthetic Windows authentication events using KQL.
-- Identify failed authentication attempts.
+- Create synthetic Windows authentication events.
+- Identify failed and successful authentication events.
 - Detect repeated authentication failures.
-- Investigate suspicious source IP addresses and user accounts.
-- Analyze authentication event timestamps.
+- Investigate suspicious source IP addresses and accounts.
+- Analyze authentication timestamps.
 - Correlate failed authentication with subsequent successful authentication.
-- Assess potential brute-force activity.
+- Assess potential security risks.
 - Document investigation findings and recommended response actions.
-
-## Investigation Scenario
-
-Six failed login attempts targeted the admin account from the source IP address 192.0.2.10.
-
-A successful authentication event occurred one minute after the final failed login attempt.
-
-This authentication pattern was investigated as potential brute-force or password-guessing activity.
-
-The source IP address belongs to a range reserved for documentation and testing purposes.
 
 ## Investigation Workflow
 
 1. Synthetic authentication event creation
 2. Initial KQL query execution
-3. Failed authentication event identification
-4. Threshold-based brute-force detection
-5. Authentication timestamp investigation
+3. Failed authentication detection
+4. Source IP and account investigation
+5. Authentication timeline analysis
 6. Successful login correlation
 7. Incident triage and severity assessment
 8. Investigation documentation
 
 ## 1. Initial KQL Query
 
-Synthetic Windows authentication events were created using the KQL datatable operator.
+An initial KQL print query was executed to verify query execution within the Microsoft Sentinel Logs environment.
 
-This approach provides a controlled dataset for practicing security monitoring and authentication event investigation without requiring production security telemetry.
+Synthetic authentication events were subsequently created using the KQL datatable operator.
 
-### Windows Authentication Event IDs
+### Windows Security Event IDs
 
 | Event ID | Description |
 |---|---|
@@ -77,98 +66,119 @@ This approach provides a controlled dataset for practicing security monitoring a
 
 ### Investigation Evidence
 
-![First KQL Query](screenshots/01-Sentinel-First-KQL-Query.png)
+![Initial KQL Query](./screenshots/01-Sentinel-First-KQL-Query.png)
 
 ## 2. Potential Brute-Force Detection
 
-KQL was used to identify repeated failed authentication events associated with the same source IP address and user account.
+KQL was used to identify repeated failed authentication attempts associated with the same source IP address and user account.
 
-The investigation focused on Windows Security Event ID 4625.
+The original detection query filtered Windows Event ID 4625, grouped authentication events by account and IP address, and identified groups containing five or more failed attempts.
 
-### Detection Results
+### Observed Detection Results
 
 | Investigation Field | Observed Value |
 |---|---|
-| User Account | admin |
+| Account | admin |
 | Source IP Address | 192.0.2.10 |
 | Failed Authentication Attempts | 6 |
+| Detection Threshold | 5 failed attempts |
 | First Failed Login | 10:00 UTC |
 | Last Failed Login | 10:05 UTC |
-| Detection Category | Potential Brute-Force Activity |
+| Activity Duration | 5 minutes |
 
-The repeated authentication failures represent a potentially suspicious authentication pattern requiring additional investigation.
+The source IP address 192.0.2.10 belongs to a range reserved for documentation purposes and does not represent a confirmed malicious source.
 
 ### Detection Evidence
 
-![Brute-Force Detection](screenshots/02-Sentinel-Brute-Force-Detection.png)
+![Brute-Force Detection](./screenshots/02-Sentinel-Brute-Force-Detection.png)
 
-### KQL Detection Query
+### Enhanced Detection Logic
+
+The enhanced KQL query introduces:
+
+- Configurable failed authentication threshold.
+- Fixed 10-minute detection buckets.
+- First and last failed authentication timestamps.
+- Authentication failure duration.
+- Structured detection output.
 
 [View Brute-Force Detection Query](./KQL-Queries/Brute-Force-Detection.kql)
 
+The enhanced query requires execution and validation against the synthetic dataset. The screenshot above documents the original tested query.
+
 ## 3. Authentication Event Investigation
 
-The authentication events were investigated to identify the relationship between the source IP address, affected account, and event timestamps.
+Further investigation focused on the timing and frequency of failed authentication events.
 
-### Investigated Entities
+KQL aggregation functions were used to calculate the first failed authentication timestamp, last failed authentication timestamp, total failed attempts, and activity duration.
+
+### Investigation Results
 
 | Investigation Field | Observed Value |
 |---|---|
-| Source IP Address | 192.0.2.10 |
-| User Account | admin |
-| Failed Login Count | 6 |
-| Authentication Activity | Repeated Failed Logins |
-| Environment | Simulated Windows Authentication Events |
+| Account | admin |
+| Source IP | 192.0.2.10 |
+| Failed Attempts | 6 |
+| First Failure | 10:00 UTC |
+| Last Failure | 10:05 UTC |
+| Duration | 5 minutes |
 
 ### Investigation Evidence
 
-![Login Investigation](screenshots/03-Sentinel-Login-Investigation.png)
+![Authentication Event Investigation](./screenshots/03-Sentinel-Login-Investigation.png)
 
-The authentication pattern was prioritized for further investigation because repeated login failures may indicate potential password-guessing activity.
+Repeated authentication failures within a short period may indicate potential password-guessing activity. Additional context is required to determine whether the activity is malicious.
 
 ## 4. Successful Login Correlation
 
-Further investigation focused on identifying successful authentication following repeated failed login attempts.
+Further investigation identified successful authentication following repeated failed login attempts.
 
-Windows Security Event ID 4624 was used to identify successful authentication.
+The KQL inner join operator was used to correlate failed and successful authentication events using the same account and source IP address.
 
-The KQL join operator was used to correlate failed and successful authentication activity.
+### Correlation Logic
+
+- Identify failed authentication events using Event ID 4625.
+- Identify successful authentication events using Event ID 4624.
+- Match failed and successful events by account and source IP address.
+- Require successful authentication to occur after the last failed login.
+- Require successful authentication to occur within 10 minutes of the last failure.
 
 ### Authentication Timeline
 
-| Time (UTC) | Authentication Activity |
+Date: November 17, 2026
+
+| Time (UTC) | Observed Activity |
 |---|---|
 | 10:00 | First failed authentication |
-| 10:00 - 10:05 | Six failed authentication attempts in total |
-| 10:05 | Final failed authentication |
+| 10:01 | Second failed authentication |
+| 10:02 | Third failed authentication |
+| 10:03 | Fourth failed authentication |
+| 10:04 | Fifth failed authentication |
+| 10:05 | Sixth and final failed authentication |
 | 10:06 | Successful authentication |
 
 ### Correlation Results
 
-| Investigation Field | Observed Value |
+| Investigation Field | Result |
 |---|---|
+| Affected Account | admin |
 | Source IP Address | 192.0.2.10 |
-| User Account | admin |
-| Failed Login Attempts | 6 |
+| Total Failed Attempts | 6 |
 | Subsequent Successful Login | Observed |
-| Time Between Final Failure and Success | 1 minute |
+| Time Between Last Failure and Success | 1 minute |
 | Account Compromise | Not Confirmed |
 
 ### Correlation Evidence
 
-![Successful Login Correlation](screenshots/04-Sentinel-Successful-Login-Detection.png)
+![Successful Login Correlation](./screenshots/04-Sentinel-Successful-Login-Detection.png)
 
-### KQL Correlation Query
+### Enhanced Correlation Logic
+
+The enhanced KQL correlation query introduces configurable detection parameters, fixed 10-minute failure buckets, first and last failure timestamps, time-to-success calculations, and suggested severity fields.
 
 [View Successful Login Correlation Query](./KQL-Queries/Successful-Login-Correlation.kql)
 
-### Analyst Assessment
-
-Repeated authentication failures followed by successful authentication may indicate potential brute-force or password-guessing activity.
-
-However, this pattern alone does not establish unauthorized access or account compromise.
-
-Additional identity, endpoint, and authentication context would be required in a production environment.
+The enhanced query requires retesting. The screenshot documents the original successful correlation result.
 
 ## 5. MITRE ATT&CK Mapping
 
@@ -181,109 +191,113 @@ Additional identity, endpoint, and authentication context would be required in a
 | Potential Sub-technique | Password Guessing |
 | Sub-technique ID | T1110.001 |
 
-The observed authentication pattern is consistent with potential password-guessing behavior.
+The observed authentication pattern is consistent with potential password-guessing activity.
 
-This mapping represents a possible adversary technique and does not confirm malicious intent.
+This mapping represents a suspected adversary technique rather than confirmed malicious activity.
 
 ### References
 
-- [MITRE ATT&CK - Credential Access](https://attack.mitre.org/tactics/TA0006/)
-- [MITRE ATT&CK - Brute Force](https://attack.mitre.org/techniques/T1110/)
-- [MITRE ATT&CK - Password Guessing](https://attack.mitre.org/techniques/T1110/001/)
+- [Credential Access - TA0006](https://attack.mitre.org/tactics/TA0006/)
+- [Brute Force - T1110](https://attack.mitre.org/techniques/T1110/)
+- [Password Guessing - T1110.001](https://attack.mitre.org/techniques/T1110/001/)
 
 ## 6. SOC Incident Triage
 
-| Investigation Field | Assessment |
+| Incident Field | Assessment |
 |---|---|
-| Alert Name | Potential Brute-Force Activity Followed by Successful Login |
-| Alert Category | Suspicious Authentication |
+| Incident ID | SOC-LAB-001 |
+| Detection Name | Potential Brute-Force Activity Followed by Successful Login |
+| Category | Suspicious Authentication |
 | Suggested Severity | Medium |
-| Investigation Priority | High for the admin account |
 | Source IP Address | 192.0.2.10 |
 | Affected Account | admin |
 | Failed Authentication Attempts | 6 |
-| Subsequent Successful Authentication | Observed |
-| Classification | Suspicious Activity |
+| Subsequent Successful Login | Observed |
+| Classification | Suspicious Authentication Pattern |
 | Account Compromise | Not Confirmed |
-| Recommended Action | Further Investigation |
+| Lab Investigation Status | Completed |
+| Recommended Action | Further Investigation in a Real SOC |
 
 ### Severity Justification
 
-Repeated authentication failures followed by a successful login increase the potential security risk.
+Repeated failed authentication followed by successful authentication may indicate an increased risk of unauthorized access.
 
-The account name admin warrants additional attention, although its actual privileges have not been independently verified.
+The admin account warrants additional investigation, although its actual privileges have not been verified.
 
-The suggested severity is a lab-based assessment. Production severity would depend on organizational policies, account privileges, asset criticality, and supporting evidence.
+Medium severity is an illustrative lab assessment rather than a production incident classification.
 
 ## 7. Recommended SOC Response
 
-If similar activity were detected in a production environment, the following actions would be recommended:
+If similar activity were detected in a production environment:
 
-1. Review the affected account's authentication history.
-2. Investigate the source IP address and associated endpoint.
-3. Verify whether the successful authentication was authorized.
-4. Review related identity and endpoint security telemetry.
+1. Validate the original authentication events and timestamps.
+2. Review the affected account's authentication history.
+3. Investigate the source endpoint and associated network activity.
+4. Verify whether the successful authentication was authorized.
 5. Confirm the privileges associated with the affected account.
-6. Investigate activity following the successful authentication.
-7. Escalate suspicious findings according to incident response procedures.
-8. Document investigation findings and recommended remediation.
+6. Review available endpoint and identity security telemetry.
+7. Investigate activity following the successful authentication.
+8. Escalate unresolved suspicious activity according to incident response procedures.
+9. Recommend credential reset, session revocation, or appropriate containment if unauthorized activity is confirmed.
+10. Document investigation findings and recommended actions.
 
-If unauthorized access were confirmed, additional containment measures could include account restrictions, password resets, session revocation, and endpoint investigation according to organizational policies.
-
-These actions are recommendations only. No production containment or remediation was performed during this lab.
+These actions are recommendations only. No production containment, escalation, or remediation was performed.
 
 ## 8. Potential False Positives
 
-Repeated authentication failures followed by successful authentication may also result from legitimate activities, including:
+Repeated authentication failures may also result from:
 
 - Incorrect passwords entered by legitimate users.
 - Expired passwords.
 - Outdated stored credentials.
 - Misconfigured applications or services.
 - Automated authentication retries.
-- Legitimate administrative activities.
+- Legitimate administrative activity.
 
-Additional investigation is required before classifying the observed activity as malicious.
+Additional evidence is required to distinguish suspicious authentication from confirmed malicious activity.
 
 ## 9. Detection Limitations
 
-- The investigation uses synthetic authentication events.
-- Live production Windows authentication telemetry was not available.
-- The simulated dataset contains a limited number of events.
-- The source IP address is reserved for documentation purposes.
-- Endpoint and identity security telemetry were not available.
+- The investigation uses a limited synthetic dataset rather than production security logs.
+- No live Windows log ingestion was demonstrated.
 - Account privileges were not independently verified.
-- Detection logic requires validation and tuning before production use.
-- Successful authentication following repeated failures does not confirm unauthorized access.
+- Endpoint and identity security telemetry were unavailable.
+- The source IP address is reserved for documentation purposes.
+- Fixed detection buckets may miss activity across time boundaries.
+- Detection thresholds require validation and tuning before operational use.
+- The enhanced KQL queries require execution and retesting.
+- No scheduled Sentinel analytics rule or automated incident creation was demonstrated.
+- Successful authentication following repeated failures does not confirm account compromise.
 
 ## 10. SOC Incident Investigation Report
 
-A structured SOC incident investigation report was created to document the simulated authentication investigation, detection findings, and incident assessment.
+A structured SOC incident investigation report documents the investigation findings, supporting screenshot evidence, analytical methodology, severity assessment, MITRE ATT&CK mapping, and recommended response actions.
 
-**[View Full SOC Incident Investigation Report (PDF)](./Microsoft_Sentinel_SOC_Incident_Report_All_Black.pdf)**
+[View Full SOC Incident Investigation Report (PDF)](./Microsoft_Sentinel_SOC_Incident_Report.pdf)
 
-## 11. Reusable KQL Detection Queries
+## 11. Reusable KQL Queries
 
-The repository includes separate KQL query files for authentication monitoring and investigation.
-
-| Query | Purpose |
+| Query File | Purpose |
 |---|---|
 | [Brute-Force Detection](./KQL-Queries/Brute-Force-Detection.kql) | Identify repeated failed authentication attempts |
 | [Successful Login Correlation](./KQL-Queries/Successful-Login-Correlation.kql) | Correlate failed authentication with subsequent successful authentication |
 
-[Browse KQL Queries Folder](./KQL-Queries/)
+### Query Validation Status
+
+The original KQL query outputs are documented in the investigation screenshots.
+
+Enhanced versions are included for further lab testing and are not represented as production-validated detection rules.
 
 ## 12. Future Improvements
 
-- Integrate real Windows Security Event Logs into Azure Log Analytics.
-- Validate and tune authentication detection thresholds.
+- Execute and validate the enhanced KQL detection queries.
+- Test detection logic against additional benign and suspicious authentication scenarios.
+- Evaluate false positives and threshold tuning.
+- Integrate Windows Security Event Logs into Azure Log Analytics.
 - Configure scheduled Microsoft Sentinel analytics rules.
-- Develop automated incident creation workflows.
-- Expand authentication event correlation.
-- Incorporate Microsoft Defender endpoint telemetry.
-- Investigate additional identity-based attack scenarios.
 - Develop Microsoft Sentinel workbooks for authentication monitoring.
-- Explore automated response using Microsoft Sentinel playbooks.
+- Incorporate additional identity and endpoint telemetry.
+- Explore automated incident response using Microsoft Sentinel playbooks.
 
 ## 13. Skills Demonstrated
 
@@ -291,25 +305,24 @@ The repository includes separate KQL query files for authentication monitoring a
 - Microsoft Sentinel
 - Azure Log Analytics
 - Kusto Query Language (KQL)
-- Synthetic Security Event Analysis
-- Windows Authentication Log Analysis
+- Authentication Log Analysis
 - Security Monitoring
 - Threat Detection
 - Brute-Force Pattern Detection
 - Authentication Event Correlation
-- KQL Join Operations
+- KQL Aggregation and Join Operations
 - SOC Alert Triage
 - Incident Investigation
 - MITRE ATT&CK Mapping
-- Security Investigation Documentation
 - Incident Reporting
+- Security Investigation Documentation
 
 ## Repository Structure
 
 ```text
 Microsoft-Sentinel-SOC-Detection/
 ├── README.md
-├── Microsoft_Sentinel_SOC_Incident_Report_All_Black.pdf
+├── Microsoft_Sentinel_SOC_Incident_Report.pdf
 ├── KQL-Queries/
 │   ├── Brute-Force-Detection.kql
 │   └── Successful-Login-Correlation.kql
@@ -320,30 +333,29 @@ Microsoft-Sentinel-SOC-Detection/
     └── 04-Sentinel-Successful-Login-Detection.png
 ```
 
-The repository contains project documentation, reusable KQL queries, investigation evidence, and a SOC incident investigation report.
-
 ## Project Outcome
 
-This project demonstrates foundational SOC Analyst Level 1 capabilities through Microsoft Sentinel, KQL-based security event analysis, suspicious authentication investigation, brute-force pattern detection, and incident reporting.
+This project demonstrates foundational SOC Analyst Level 1 competencies through Microsoft Sentinel, KQL-based authentication analysis, suspicious activity detection, event correlation, and incident investigation documentation.
 
 ### Key Results
 
-- Created synthetic Windows authentication events using KQL.
-- Investigated six failed authentication attempts.
-- Identified repeated authentication failures associated with the admin account.
-- Investigated authentication activity from a simulated source IP address.
-- Correlated a successful login occurring one minute after the final failed authentication attempt.
-- Mapped potential adversary behavior to the MITRE ATT&CK framework.
-- Documented investigation findings and recommended response actions.
-- Created reusable KQL detection and investigation queries.
+- Successfully executed KQL queries in Microsoft Sentinel.
+- Created and investigated synthetic Windows authentication events.
+- Identified six failed authentication attempts involving the admin account.
+- Analyzed authentication failures spanning five minutes.
+- Correlated successful authentication occurring one minute after the final failure.
+- Mapped the suspected authentication pattern to MITRE ATT&CK.
+- Documented investigation findings and supporting evidence.
+- Developed reusable KQL queries for further detection testing.
+- Created a structured SOC incident investigation report.
 
 ## Disclaimer
 
 This project was conducted in a controlled cybersecurity learning environment for educational and professional portfolio development purposes.
 
-All authentication events are simulated.
+All authentication events are synthetic.
 
-The findings do not represent an actual organizational security breach, confirmed account compromise, or production incident response activity.
+This investigation does not represent an actual organizational security breach, confirmed account compromise, or production incident response activity.
 
 ## Author
 
@@ -352,12 +364,12 @@ The findings do not represent an actual organizational security breach, confirme
 M.S. in Management Information Systems  
 Auburn University at Montgomery
 
-Aspiring SOC Analyst | Cybersecurity | Security Monitoring | Threat Detection
+Entry-Level Cybersecurity | Security Operations | Threat Detection
 
 ### Professional Links
 
 - [Portfolio](https://fhariyaz0802-dev.github.io/portfolio-site/)
-- [LinkedIn](https://www.linkedin.com/in/fhariyazunnisa/)
 - [GitHub](https://github.com/fhariyaz0802-dev)
 - [TryHackMe](https://tryhackme.com/p/fhariyazabdul)
+
 
