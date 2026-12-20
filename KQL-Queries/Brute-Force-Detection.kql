@@ -1,4 +1,10 @@
+// Project: Microsoft Sentinel SOC Detection
+// Author: Fhariyazunnisa Abdul
+// Detection: Potential Brute-Force Authentication Activity
+// MITRE ATT&CK: T1110 - Brute Force
+// Environment: Simulated Windows Authentication Events
 
+// Create synthetic authentication events
 let LoginEvents = datatable(
     TimeGenerated:datetime,
     Account:string,
@@ -13,9 +19,30 @@ let LoginEvents = datatable(
     datetime(2026-11-17 10:04:00), "admin", "192.0.2.10", 4625,
     datetime(2026-11-17 10:05:00), "admin", "192.0.2.10", 4625
 ];
+
+// Define detection threshold
+let FailureThreshold = 5;
+
+// Detect repeated authentication failures
 LoginEvents
 | where EventID == 4625
-| summarize FailedAttempts = count()
-    by Account, IPAddress
-| where FailedAttempts >= 5
+| summarize
+    FailedAttempts = count(),
+    FirstFailedLogin = min(TimeGenerated),
+    LastFailedLogin = max(TimeGenerated)
+    by Account, IPAddress,
+       TimeWindow = bin(TimeGenerated, 10m)
+| where FailedAttempts >= FailureThreshold
+| extend DurationMinutes = datetime_diff(
+    'minute', LastFailedLogin, FirstFailedLogin)
+| extend DetectionName = "Potential Brute-Force Activity"
+| project
+    Account,
+    IPAddress,
+    FailedAttempts,
+    FirstFailedLogin,
+    LastFailedLogin,
+    DurationMinutes,
+    TimeWindow,
+    DetectionName
 | order by FailedAttempts desc
